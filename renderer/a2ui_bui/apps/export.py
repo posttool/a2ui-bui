@@ -39,7 +39,7 @@ def export_app(app: AppRecord, out_dir: Path | str) -> Path:
                 shutil.rmtree(dest / dname)
             shutil.copytree(src, dest / dname)
 
-    (dest / "requirements.txt").write_text("a2ui-core>=0.6\nblenderui>=0.5\nlitellm>=1.100\ngoogle-adk>=2.14\n")
+    (dest / "requirements.txt").write_text("a2ui-core>=0.6\nblenderui>=0.6\nlitellm>=1.100\ngoogle-adk>=2.14\nmcp\n")
     run_sh = dest / "run.sh"
     run_sh.write_text(
         "#!/usr/bin/env sh\n"

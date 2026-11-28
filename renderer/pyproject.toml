@@ -9,7 +9,7 @@ description = "An A2UI renderer drawn by BUI, Blender's user interface as a libr
 readme = "README.md"
 license = "GPL-3.0-or-later"
 requires-python = ">=3.11"   # blenderui wheels: CPython 3.11-3.14
-dependencies = ["a2ui-core>=0.6", "blenderui>=0.5"]
+dependencies = ["a2ui-core>=0.6", "blenderui>=0.6"]
 
 [project.optional-dependencies]
 server = ["litellm>=1.100", "google-adk>=2.14", "mcp"]   # server.py generation + ADK app builder agent

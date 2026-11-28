@@ -11,8 +11,7 @@ By submitting a contribution you agree that it is licensed under the GNU General
 python3 -m venv venv && venv/bin/pip install -e renderer/ pytest
 ```
 
-The renderer needs a BUI (`blenderui`) with the Python additions described in the README ("BUI changes"); build it from a
-BUI checkout until they are released.
+`blenderui>=0.6` on PyPI includes all BUI Python components required by the renderer (`TextArea`, `FileBrowser`, `Image`, container child editing, and `NodeEditor` height).
 
 ## Checks
 

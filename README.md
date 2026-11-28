@@ -2,9 +2,9 @@
 
 [BUI](https://github.com/ppmpreetham/BUI) (Blender's user interface as a library) as an **A2UI v1.0 renderer**: A2UI
 messages from an agent are processed by the official A2UI framework ([`a2ui-core`](https://pypi.org/project/a2ui-core/))
-and drawn by BUI's real widget engine, the C port of Blender's `interface_widgets.cc`. Nothing is re-implemented in
-HTML. A custom catalog (48 components) describes BUI's component library to agents, and a web gallery of 22 showcases
-uses all of them.
+and drawn natively by BUI's real widget engine, the C port of Blender's `interface_widgets.cc`. A custom catalog (48
+components) describes BUI's component library to agents, a web gallery of 22 showcases covers all of them, and any UI
+can be turned into a standalone, persistent app with a sandboxed Python backend.
 
 ![Create: a live Gemini generation rendered by BUI](docs/screenshots/app-create-done.png)
 
@@ -25,15 +25,15 @@ uses all of them.
    └── headless stream server.py /ws/surface → viewport.js canvas    (damaged tiles as PNG, input back)
 ```
 
-BUI draws into native windows or a headless raster; it has no browser target. The web demo therefore runs BUI on the
-server and streams the pixels: `viewport.js` paints damaged regions onto a `<canvas>` and sends pointer and keyboard
-input back, so every Blender interaction behaves exactly as in BUI. Actions go back to the page (and, with *Agent
-answers actions*, to Gemini) as A2UI v1.0 client-to-server `action` messages.
+BUI draws into native windows or a headless raster. The web demo runs BUI on the server and streams the pixels:
+`viewport.js` paints damaged regions onto a `<canvas>` and sends pointer and keyboard input back, so every Blender
+interaction behaves exactly as in BUI. Actions go back to the page (and, in standalone apps, to the sandboxed Python
+backend or ADK agent) as A2UI v1.0 client-to-server `action` messages.
 
 ## Run
 
 ```
-python3 -m venv venv && venv/bin/pip install -e "renderer/[server]"   # Python 3.11-3.14; a2ui-core, blenderui, a2ui_bui, litellm
+python3 -m venv venv && venv/bin/pip install -e "renderer/[server]"   # Python 3.11-3.14; a2ui-core, blenderui>=0.6, a2ui_bui, litellm, google-adk
 venv/bin/python server.py --port 8230                           # web demo: http://<host>:8230/
 venv/bin/a2ui-bui --showcase shader-nodes                       # the same surface in a native BUI window
 venv/bin/a2ui-bui --app project-tracker                         # native window + sandboxed Python backend
@@ -56,16 +56,13 @@ with `~/.config/a2ui_bui/models.json` or `$A2UI_BUI_MODELS`; any provider LiteLL
 | Claude | `$ANTHROPIC_API_KEY` or `~/.config/a2ui_bui/anthropic_api_key` |
 | GPT | `$OPENAI_API_KEY` or `~/.config/a2ui_bui/openai_api_key` |
 
-Models without a key are shown disabled. Without any key the gallery and the cached starter examples still work.
+Models without a key are shown disabled. Without any key the gallery, built-in apps, and cached starter examples still work.
 
-`renderer/` needs `blenderui` with `TextArea`, `FileBrowser`, child editing (`insert/remove/replace/clear`) and a node
-editor `height` (proposed upstream; see [BUI changes](#bui-changes)). Until they ship on PyPI, install BUI from a checkout of
-that branch (`cmake -S . -B build && cmake --build build --target buipy`, then
-`BUIPY_BUILD_DIR=build/bindings/python pip install -e bindings/python`). With `blenderui` from PyPI (0.5.0), `TextArea`
-falls back to read-only labels, `FileBrowser` to a list, and the node editor is sized by a ScrollView.
-
-Python: `blenderui` ships wheels for CPython 3.11–3.14 (macOS arm64/x86_64, Linux x86_64, Windows). macOS's built-in
-`python3` (3.9) is too old; use `uv venv --python 3.13 venv` or Homebrew's `python@3.13`.
+**Requirements:** `renderer/` requires `blenderui>=0.6` (PyPI `0.6.0` includes our upstream additions from
+[ppmpreetham/BUI#41](https://github.com/ppmpreetham/BUI/pull/41): `TextArea`, `FileBrowser`, `Image`, container child
+editing `insert/remove/replace/clear`, and `NodeEditor` height). `blenderui` ships wheels for CPython 3.11–3.14 (macOS
+arm64/x86_64, Linux x86_64, Windows). macOS's built-in `python3` (3.9) is too old; use `uv venv --python 3.13 venv` or
+Homebrew's `python@3.13`.
 
 ### Create (realtime generation)
 
@@ -74,24 +71,27 @@ Describe a tool ("make me a shader editor") and the chosen model writes A2UI v1.
 renders immediately. The system prompt (`prompt/system_prompt.md` + generated catalog reference, Blender icon names,
 asset list and 3 showcase examples; view it at `/api/system_prompt`) asks for createSurface → data model → components
 top-down in chunks. The output is checked with `bui/validate.js` plus renderer errors, and one automatic repair round
-runs if needed. *Refine current UI* sends the current messages + live data model for follow-up edits; *Agent answers
-actions* sends surface actions back to the model, which answers with an updated UI.
+runs if needed. *Refine current UI* sends the current messages + live data model for follow-up edits.
 
 12 starter examples (`starters/index.json`) open instantly from results pre-generated by the same pipeline
 (`python3 tools/bake_starters.py`); *Regenerate live* reruns them.
 
-The gallery has three tabs:
-- **Showcases:** the live surface, an action log of what the renderer sends to the agent, the live data model, the payload, and a *Stream* button that replays the message stream.
+The web UI has five top-level tabs:
+- **Create:** live prompt-to-UI generation, starter examples, *Refine current UI*, and *Build app*.
+- **Apps:** browse, create, launch, and inspect standalone apps with sandboxed Python backends.
+- **Showcases:** 22 live surfaces covering all 48 components, with a *Stream* button that replays the message stream and an inspector (**Actions**, **Data model**, **Payload**, **Backend**).
 - **Coverage:** use counts for each of the 48 components and the showcases that use it.
 - **Catalog:** the props of every component.
 
-### Apps & agentic backends
+### Standalone apps & agentic backends
 
-Every UI can become a complete, persistent application:
+Every UI can become a complete, persistent application — see [docs/standalone-apps.md](docs/standalone-apps.md) for the
+full architecture, SDK reference, sandbox details, and export format:
 
-- **Build app** (Create tab) saves the UI to `~/.local/share/a2ui_bui/apps/<id>/` and runs a [Google ADK](https://github.com/google/adk-python) builder agent (`google-adk` + `LiteLlm`) to write `backend/main.py` and `backend/test_main.py` using the `a2ui_app` SDK (`@app.on`, `@app.every`, `app.db` SQLite, `app.storage`, `app.agent.ask`).
-- **Code first, agent as fallback:** UI actions run in milliseconds inside a sandboxed Python worker (`bwrap` on Linux, `sandbox-exec` on macOS; no network, no API keys, writes confined to `storage/`). Any unhandled or failing action falls back to the ADK agent, which answers immediately and writes/tests the missing handler.
-- **Host anywhere:** open `/app/<id>` in the browser, run natively with `a2ui-bui --app <id>`, or export a standalone folder + `Dockerfile` with `a2ui-bui --export <id> --out <dir>`. Built-in reference apps (`project-tracker`, `render-farm`) are seeded on startup.
+- **Build app** (from **Create** or directly from a prompt in **Apps**) saves the UI to `~/.local/share/a2ui_bui/apps/<id>/` and runs a [Google ADK](https://github.com/google/adk-python) builder agent (`google-adk` + `LiteLlm`) to write and test `backend/main.py` and `backend/test_main.py` using the `a2ui_app` SDK (`@app.on`, `@app.every`, `app.db` SQLite, `app.storage` including `write_png_rgb` + `storage://` images, `app.audio.play_wav`, `app.ui`, and host-mediated `app.agent.ask`).
+- **Code first, agent as fallback:** UI actions run in milliseconds inside a sandboxed Python worker (`bwrap` on Linux, `sandbox-exec` on macOS; no network, no API keys, writes confined to `storage/`). Any unhandled or failing action falls back to the ADK agent, which answers immediately and writes/tests the missing handler before hot-reloading the worker.
+- **Host anywhere:** open `/app/<id>` in the browser, run natively with `a2ui-bui --app <id>`, or export a standalone folder + `Dockerfile` with `a2ui-bui --export <id> --out <dir>`.
+- **Built-in reference apps** seeded on startup: `project-tracker` (SQLite CRUD), `render-farm` (streaming jobs + periodic ticks), `synth-patch` (real-time WAV synthesis + Web Audio playback), and `3d-designer` (interactive 3D viewport with `wireframe`, `solid`, and `raytraced` modes).
 
 ## Screenshots
 
@@ -144,25 +144,26 @@ All surfaces below are drawn by BUI (`a2ui-bui --screenshot`).
 | `renderer/a2ui_bui/renderer.py` | `BuiRenderer`: a2ui-core `MessageProcessor` → per-surface `NodeResolver` → BUI widget tree, in-place updates |
 | `renderer/a2ui_bui/adapters/*.py` | One adapter per component: layout, values, choice, buttons, views, menus, editors, nodes, files |
 | `renderer/a2ui_bui/hosts/` | `native.py` (BUI window), `headless.py` (raster, damage tiles, input), `stream.py` + `ws.py` (web stream) |
+| `renderer/a2ui_bui/apps/` | Standalone app model, `a2ui_app` SDK, sandboxed worker (`bwrap` / `seatbelt`), ADK builder agent, builtins, export |
 | `renderer/a2ui_bui/compat.py` | Workarounds where a2ui-core 0.6.0 differs from the v1.0 schema (ChildList template `path`) |
-| `renderer/tests/` | End-to-end tests: every showcase renders without errors, two-way data, actions, streaming |
-| `viewport.js` | Browser side of the stream: canvas, tiles, input, `mountSurface()` |
+| `renderer/tests/` | End-to-end tests: showcases, two-way data, actions, streaming, sandbox, app runtime, ADK agent |
+| `viewport.js` | Browser side of the stream: canvas, tiles, input, Web Audio playback, `mountSurface()` |
 | `showcases/*.json` | Message streams, **generated** by `python3 tools/build_showcases.py` |
 | `assets/` | Procedural images/video (`python3 tools/make_assets.py`) |
 | `tools/validate_showcases.mjs` | Checks payloads against spec.js (props, enums, refs, bindings, coverage of all 48) |
-| `server.py`, `create.js`, `prompt/`, `models.json` | Realtime generation (LiteLLM, any model), Create tab, WebSocket endpoint |
+| `server.py`, `create.js`, `prompt/`, `models.json` | Realtime generation (LiteLLM, any model), Create & Apps tabs, WebSocket endpoints |
 | `starters/` | Starter prompts + cached generations (`tools/bake_starters.py`) |
+| `docs/standalone-apps.md` | Architecture, SDK, sandboxing, and export guide for standalone apps |
 
 Catalog id: `https://a2ui-bui-demo.local/catalogs/bui/v1/catalog.json`. Icons are Blender's icon names, drawn by BUI
 with Blender's own icons (`tools/icon_names.py` checks the prompt's list).
 
-## BUI changes
+## Known BUI gaps
 
-The renderer needed a few additions to BUI's Python components, proposed upstream (branch `a2ui-renderer-support`):
-`TextArea` and an embeddable `FileBrowser` component over existing kit nodes, child editing on containers
-(`insert`, `remove`, `replace`, `clear`, so `updateComponents` can patch a live tree in place), and the node editor
-honoring its `height`. Known gaps that would need more kit work: virtual (non-filesystem) file browser entries, per-row
-meta text in lists and trees, image tiles in `GridView`, child widgets inside graph nodes.
+Our Python additions (`TextArea`, `FileBrowser`, container child editing, and `NodeEditor` height) shipped upstream in
+`blenderui 0.6.0` ([ppmpreetham/BUI#41](https://github.com/ppmpreetham/BUI/pull/41)). Remaining gaps that would need
+more kit work: virtual (non-filesystem) file browser entries, per-row meta text in lists and trees, image tiles in
+`GridView`, and child widgets inside graph nodes.
 
 ## License
 
