@@ -1,0 +1,1 @@
+{"progress":0.5,"draft":"dadada","tasks":[{"done":true,"id":1,"title":"Install BUI Lua bindings"},{"done":false,"id":2,"title":"Run native Lua host without Python"},{"title":"test","id":3,"done":false}],"progress_text":"1 of 2 done"}

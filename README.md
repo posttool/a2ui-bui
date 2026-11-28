@@ -42,6 +42,32 @@ venv/bin/a2ui-bui --showcase all --screenshot /tmp/shots/       # headless PNGs 
 venv/bin/a2ui-bui --connect http://localhost:8230 --prompt "a shader editor for weathered copper"
 ```
 
+### Pure Lua (no Python)
+
+To run standalone A2UI × BUI apps natively in Lua with **no Python installation**, use the pure-Lua host in [examples/lua_host/](examples/lua_host/README.md). It includes a pure-Lua A2UI v1.0 processor (`a2ui_core.lua`), adapters for all **48 catalog components** (`renderer.lua`, including `NodeEditor`/`Node`, `CurveMapping`, `Histogram`, `ColorRamp`, `TreeView`, `ListView`, `FileBrowser`, and collapsible `Panel`s), in-process Lua backends (`examples/backends/lua/*.lua`), and native WAV audio playback (`afplay` on macOS, `paplay`/`aplay` on Linux).
+
+![Modular synth patch rendered by the pure-Lua host](docs/screenshots/lua-synth-patch.png)
+
+```bash
+# 1. Install BUI's Lua bindings and a JSON library via LuaRocks (Lua 5.4)
+luarocks install blenderui
+luarocks install lua-cjson   # or: luarocks install dkjson
+
+# 2. Launch the Modular Synth Patch (full node graph + pure-Lua DSP & WAV audio):
+bui-lua examples/lua_host/host.lua \
+  showcases/synth-patch.json \
+  examples/backends/lua/synth_patch.lua
+
+# 3. Launch the Task Tracker demo app (also works with stock `lua`):
+lua examples/lua_host/host.lua
+
+# 4. Preview any showcase JSON or render headlessly without a display server:
+bui-lua examples/lua_host/host.lua showcases/shader-nodes.json
+bui-lua examples/lua_host/host.lua showcases/synth-patch.json examples/backends/lua/synth_patch.lua --size 1080x780 --screenshot /tmp/lua-synth.ppm
+```
+
+See [examples/lua_host/README.md](examples/lua_host/README.md) for the full 48-component coverage table and architecture, and [examples/backends/README.md](examples/backends/README.md) for side-by-side Python and Lua backend examples (`task_tracker`, `render_queue`, and `synth_patch`).
+
 ### Models
 
 Generation is model-agnostic through [LiteLLM](https://github.com/BerriAI/litellm). `models.json` lists the models in
@@ -92,6 +118,7 @@ full architecture, SDK reference, sandbox details, and export format:
 - **Code first, agent as fallback:** UI actions run in milliseconds inside a sandboxed Python worker (`bwrap` on Linux, `sandbox-exec` on macOS; no network, no API keys, writes confined to `storage/`). Any unhandled or failing action falls back to the ADK agent, which answers immediately and writes/tests the missing handler before hot-reloading the worker.
 - **Host anywhere:** open `/app/<id>` in the browser, run natively with `a2ui-bui --app <id>`, or export a standalone folder + `Dockerfile` with `a2ui-bui --export <id> --out <dir>`.
 - **Built-in reference apps** seeded on startup: `project-tracker` (SQLite CRUD), `render-farm` (streaming jobs + periodic ticks), `synth-patch` (real-time WAV synthesis + Web Audio playback), and `3d-designer` (interactive 3D viewport with `wireframe`, `solid`, and `raytraced` modes).
+- **Language bindings & Python-free Lua host:** see [examples/backends/](examples/backends/README.md) for side-by-side **Python** and **Lua** standalone app backend examples, and [examples/lua_host/](examples/lua_host/README.md) for a zero-Python native Lua host built on BUI's Lua bindings (`blenderui`).
 
 ## Screenshots
 
@@ -153,7 +180,9 @@ All surfaces below are drawn by BUI (`a2ui-bui --screenshot`).
 | `tools/validate_showcases.mjs` | Checks payloads against spec.js (props, enums, refs, bindings, coverage of all 48) |
 | `server.py`, `create.js`, `prompt/`, `models.json` | Realtime generation (LiteLLM, any model), Create & Apps tabs, WebSocket endpoints |
 | `starters/` | Starter prompts + cached generations (`tools/bake_starters.py`) |
-| `docs/standalone-apps.md` | Architecture, SDK, sandboxing, and export guide for standalone apps |
+| `docs/standalone-apps.md` | Architecture, SDK (Python & Lua), sandboxing, and export guide for standalone apps |
+| `examples/backends/` | Side-by-side Python and Lua standalone app backend examples + `a2ui_app.lua` worker binding |
+| `examples/lua_host/` | Python-free native Lua A2UI × BUI host (`a2ui_core.lua`, `renderer.lua`, `host.lua`) + runnable `demo_app/` |
 
 Catalog id: `https://a2ui-bui-demo.local/catalogs/bui/v1/catalog.json`. Icons are Blender's icon names, drawn by BUI
 with Blender's own icons (`tools/icon_names.py` checks the prompt's list).

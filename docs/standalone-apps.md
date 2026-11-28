@@ -71,7 +71,9 @@ Before accepting any backend edit, `AppAgent` runs `run_app_tests()` in the sand
 
 ## The `a2ui_app` SDK
 
-Backends are stdlib-only Python modules that import `app` from `a2ui_app` (`renderer/a2ui_bui/apps/sdk/a2ui_app.py`):
+Backends speak a language-agnostic stdin/stdout JSON Lines worker protocol (`renderer/a2ui_bui/apps/worker.py`). Built-in apps use the stdlib-only Python SDK (`renderer/a2ui_bui/apps/sdk/a2ui_app.py`), and a matching Lua binding (`examples/backends/lua/a2ui_app.lua`) implements the same API surface — and can also run completely Python-free inside the native Lua host ([`examples/lua_host/`](../examples/lua_host/README.md)). See [`examples/backends/`](../examples/backends/README.md) for side-by-side Python and Lua examples (`task_tracker`, `render_queue`, and `synth_patch`).
+
+### Python
 
 ```python
 from a2ui_app import app
@@ -94,6 +96,36 @@ def render_job(ctx, data):
 def poll_queue(data):
     # Periodic background tick while the app is open (minimum interval 0.2s).
     pass
+```
+
+### Lua
+
+```lua
+local app = require("a2ui_app")
+
+app.on("task_add", function(ctx, data)
+  -- Mutating `data` (metatable-backed tracked table) emits minimal JSON Pointer
+  -- patches back to the UI and persists state.json.
+  if not data.tasks then
+    data.tasks = {}
+  end
+  app.append(data.tasks, { title = ctx.title or "Untitled", done = false })
+end)
+
+app.on("render_job", function(ctx, data)
+  -- Handlers run inside a coroutine: each `coroutine.yield()` flushes patches,
+  -- UI updates, and audio immediately.
+  for step = 1, 10 do
+    data.progress = step / 10
+    coroutine.yield()
+  end
+end)
+
+app.every(5, function(data)
+  -- Periodic background tick while the app is open (minimum interval 0.2s).
+end)
+
+app.run()
 ```
 
 ### Helpers on `app`
