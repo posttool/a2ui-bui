@@ -77,37 +77,15 @@ def synth_patch():
   b = Surface()
   def knob(label, path, lo, hi, suffix="", prec=2):
     return b("NumberSlider", label=label, value=P(path), min=lo, max=hi, suffix=suffix, precision=prec)
-  osc1 = b("Node", key="osc1", title="Oscillator A", kind="input", location=[20, 30], width=7,
-           inputs=[{"name": "Pitch", "type": "float", "value": 0}, {"name": "Detune", "type": "float", "value": -7}],
-           outputs=[{"name": "Audio", "type": "shader"}])
-  osc2 = b("Node", key="osc2", title="Oscillator B", kind="input", location=[20, 210], width=7,
-           inputs=[{"name": "Pitch", "type": "float", "value": 12}, {"name": "Detune", "type": "float", "value": 7}],
-           outputs=[{"name": "Audio", "type": "shader"}])
-  lfo = b("Node", key="lfo", title="LFO", kind="input", location=[220, 330], width=6,
-          inputs=[{"name": "Rate", "type": "float", "value": 0.8}, {"name": "Depth", "type": "float", "value": 0.4}],
-          outputs=[{"name": "Value", "type": "float"}])
-  mix = b("Node", key="mix", title="Mixer", kind="converter", location=[240, 90], width=6,
-          inputs=[{"name": "A", "type": "shader"}, {"name": "B", "type": "shader"}, {"name": "Balance", "type": "float", "value": 0.5}],
-          outputs=[{"name": "Audio", "type": "shader"}])
-  flt = b("Node", key="filter", title="Ladder Filter", kind="filter", location=[440, 70], width=7,
-          inputs=[{"name": "Audio", "type": "shader"}, {"name": "Cutoff", "type": "float", "value": 1800},
-                  {"name": "Resonance", "type": "float", "value": 0.35}, {"name": "Mod", "type": "float"}],
-          outputs=[{"name": "Audio", "type": "shader"}])
-  env = b("Node", key="env", title="ADSR Envelope", kind="converter", location=[440, 290], width=7,
-          inputs=[{"name": "Gate", "type": "float"}, {"name": "Attack", "type": "float", "value": 0.01},
-                  {"name": "Release", "type": "float", "value": 0.6}],
-          outputs=[{"name": "Env", "type": "float"}])
-  vca = b("Node", key="vca", title="VCA", kind="converter", location=[650, 110], width=5,
-          inputs=[{"name": "Audio", "type": "shader"}, {"name": "Gain", "type": "float"}],
-          outputs=[{"name": "Audio", "type": "shader"}])
-  rev = b("Node", key="reverb", title="Plate Reverb", kind="filter", location=[820, 60], width=6,
-          inputs=[{"name": "Audio", "type": "shader"}, {"name": "Mix", "type": "float", "value": 0.25},
-                  {"name": "Decay", "type": "float", "value": 2.4}],
-          outputs=[{"name": "Audio", "type": "shader"}])
-  out = b("Node", key="out", title="Audio Out", kind="output", location=[1000, 120], width=5,
-          inputs=[{"name": "Left", "type": "shader"}, {"name": "Right", "type": "shader"}], outputs=[])
-  editor = b("NodeEditor", children=[osc1, osc2, lfo, mix, flt, env, vca, rev, out], links=P("/links"), height=21,
+  node_tpl = b("Node", id="node_tpl", key=P("key"), title=P("title"), kind=P("kind"),
+               inputs=P("inputs"), outputs=P("outputs"), location=P("location"), width=P("width"))
+  editor = b("NodeEditor", children=T(node_tpl, "/nodes"), links=P("/links"), height=21,
              action=ev("patch_changed", links=P("/links")))
+  add_node = b("MenuButton", text="Add Node", icon="ADD", items=[
+      M("Oscillator"), M("LFO"), M("Noise"), SEP,
+      M("Mixer"), M("Ladder Filter"), M("ADSR Envelope"), M("VCA"),
+      M("Wavefolder"), M("Delay"), M("Plate Reverb"),
+  ], action=ev("add_node"))
   wave = b("EnumRow", value=P("/osc/wave"), items=["Sine", "Triangle", "Saw", "Square", "Noise"],
            action=ev("osc_wave", wave=P("/osc/wave")))
   osc_p = b.panel("Oscillator A", wave, b.col(knob("Detune", "/osc/detune", -50, 50, " ct", 0),
@@ -128,9 +106,41 @@ def synth_patch():
                  icon="SEQ_HISTOGRAM")
   presets = b("IDSelector", items=["Warm Pad", "Acid Bass", "Glass Bells", "Init"], value="Acid Bass", icon="FILE_SOUND",
               users=1, fakeUser=True, action=ev("preset", op="select"))
-  b.col(b.row(presets, b("Spacer"), b("Dropdown", value="MIDI In: Keystep", items=["MIDI In: Keystep", "MIDI In: All", "None"])),
+  b.col(b.row(presets, add_node, b("Spacer"), b("Dropdown", value="MIDI In: Keystep", items=["MIDI In: Keystep", "MIDI In: All", "None"])),
         editor, b("Grid", columns=4, children=[osc_p, flt_p, env_p, spec]), id="root", spacing="normal")
+  initial_nodes = [
+      {"key": "osc1", "title": "Oscillator A", "kind": "input", "location": [20, 30], "width": 7,
+       "inputs": [{"name": "Pitch", "type": "float", "value": 0}, {"name": "Detune", "type": "float", "value": -7}],
+       "outputs": [{"name": "Audio", "type": "shader"}]},
+      {"key": "osc2", "title": "Oscillator B", "kind": "input", "location": [20, 210], "width": 7,
+       "inputs": [{"name": "Pitch", "type": "float", "value": 12}, {"name": "Detune", "type": "float", "value": 7}],
+       "outputs": [{"name": "Audio", "type": "shader"}]},
+      {"key": "lfo", "title": "LFO", "kind": "input", "location": [220, 330], "width": 6,
+       "inputs": [{"name": "Rate", "type": "float", "value": 0.8}, {"name": "Depth", "type": "float", "value": 0.4}],
+       "outputs": [{"name": "Value", "type": "float"}]},
+      {"key": "mix", "title": "Mixer", "kind": "converter", "location": [240, 90], "width": 6,
+       "inputs": [{"name": "A", "type": "shader"}, {"name": "B", "type": "shader"}, {"name": "Balance", "type": "float", "value": 0.5}],
+       "outputs": [{"name": "Audio", "type": "shader"}]},
+      {"key": "filter", "title": "Ladder Filter", "kind": "filter", "location": [440, 70], "width": 7,
+       "inputs": [{"name": "Audio", "type": "shader"}, {"name": "Cutoff", "type": "float", "value": 1800},
+                  {"name": "Resonance", "type": "float", "value": 0.35}, {"name": "Mod", "type": "float"}],
+       "outputs": [{"name": "Audio", "type": "shader"}]},
+      {"key": "env", "title": "ADSR Envelope", "kind": "converter", "location": [440, 290], "width": 7,
+       "inputs": [{"name": "Gate", "type": "float"}, {"name": "Attack", "type": "float", "value": 0.01},
+                  {"name": "Release", "type": "float", "value": 0.6}],
+       "outputs": [{"name": "Env", "type": "float"}]},
+      {"key": "vca", "title": "VCA", "kind": "converter", "location": [650, 110], "width": 5,
+       "inputs": [{"name": "Audio", "type": "shader"}, {"name": "Gain", "type": "float"}],
+       "outputs": [{"name": "Audio", "type": "shader"}]},
+      {"key": "reverb", "title": "Plate Reverb", "kind": "filter", "location": [820, 60], "width": 6,
+       "inputs": [{"name": "Audio", "type": "shader"}, {"name": "Mix", "type": "float", "value": 0.25},
+                  {"name": "Decay", "type": "float", "value": 2.4}],
+       "outputs": [{"name": "Audio", "type": "shader"}]},
+      {"key": "out", "title": "Audio Out", "kind": "output", "location": [1000, 120], "width": 5,
+       "inputs": [{"name": "Left", "type": "shader"}, {"name": "Right", "type": "shader"}], "outputs": []},
+  ]
   b.data({
+      "nodes": initial_nodes,
       "links": [{"from": "osc1", "out": 0, "to": "mix", "in": 0}, {"from": "osc2", "out": 0, "to": "mix", "in": 1},
                 {"from": "mix", "out": 0, "to": "filter", "in": 0}, {"from": "lfo", "out": 0, "to": "filter", "in": 3},
                 {"from": "filter", "out": 0, "to": "vca", "in": 0}, {"from": "env", "out": 0, "to": "vca", "in": 1},

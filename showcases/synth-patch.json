@@ -18,299 +18,37 @@
     "surfaceId": "main",
     "components": [
      {
-      "id": "node_1",
+      "id": "node_tpl",
       "component": "Node",
-      "key": "osc1",
-      "title": "Oscillator A",
-      "kind": "input",
-      "location": [
-       20,
-       30
-      ],
-      "width": 7,
-      "inputs": [
-       {
-        "name": "Pitch",
-        "type": "float",
-        "value": 0
-       },
-       {
-        "name": "Detune",
-        "type": "float",
-        "value": -7
-       }
-      ],
-      "outputs": [
-       {
-        "name": "Audio",
-        "type": "shader"
-       }
-      ]
+      "key": {
+       "@path": "key"
+      },
+      "title": {
+       "@path": "title"
+      },
+      "kind": {
+       "@path": "kind"
+      },
+      "inputs": {
+       "@path": "inputs"
+      },
+      "outputs": {
+       "@path": "outputs"
+      },
+      "location": {
+       "@path": "location"
+      },
+      "width": {
+       "@path": "width"
+      }
      },
      {
-      "id": "node_2",
-      "component": "Node",
-      "key": "osc2",
-      "title": "Oscillator B",
-      "kind": "input",
-      "location": [
-       20,
-       210
-      ],
-      "width": 7,
-      "inputs": [
-       {
-        "name": "Pitch",
-        "type": "float",
-        "value": 12
-       },
-       {
-        "name": "Detune",
-        "type": "float",
-        "value": 7
-       }
-      ],
-      "outputs": [
-       {
-        "name": "Audio",
-        "type": "shader"
-       }
-      ]
-     },
-     {
-      "id": "node_3",
-      "component": "Node",
-      "key": "lfo",
-      "title": "LFO",
-      "kind": "input",
-      "location": [
-       220,
-       330
-      ],
-      "width": 6,
-      "inputs": [
-       {
-        "name": "Rate",
-        "type": "float",
-        "value": 0.8
-       },
-       {
-        "name": "Depth",
-        "type": "float",
-        "value": 0.4
-       }
-      ],
-      "outputs": [
-       {
-        "name": "Value",
-        "type": "float"
-       }
-      ]
-     },
-     {
-      "id": "node_4",
-      "component": "Node",
-      "key": "mix",
-      "title": "Mixer",
-      "kind": "converter",
-      "location": [
-       240,
-       90
-      ],
-      "width": 6,
-      "inputs": [
-       {
-        "name": "A",
-        "type": "shader"
-       },
-       {
-        "name": "B",
-        "type": "shader"
-       },
-       {
-        "name": "Balance",
-        "type": "float",
-        "value": 0.5
-       }
-      ],
-      "outputs": [
-       {
-        "name": "Audio",
-        "type": "shader"
-       }
-      ]
-     },
-     {
-      "id": "node_5",
-      "component": "Node",
-      "key": "filter",
-      "title": "Ladder Filter",
-      "kind": "filter",
-      "location": [
-       440,
-       70
-      ],
-      "width": 7,
-      "inputs": [
-       {
-        "name": "Audio",
-        "type": "shader"
-       },
-       {
-        "name": "Cutoff",
-        "type": "float",
-        "value": 1800
-       },
-       {
-        "name": "Resonance",
-        "type": "float",
-        "value": 0.35
-       },
-       {
-        "name": "Mod",
-        "type": "float"
-       }
-      ],
-      "outputs": [
-       {
-        "name": "Audio",
-        "type": "shader"
-       }
-      ]
-     },
-     {
-      "id": "node_6",
-      "component": "Node",
-      "key": "env",
-      "title": "ADSR Envelope",
-      "kind": "converter",
-      "location": [
-       440,
-       290
-      ],
-      "width": 7,
-      "inputs": [
-       {
-        "name": "Gate",
-        "type": "float"
-       },
-       {
-        "name": "Attack",
-        "type": "float",
-        "value": 0.01
-       },
-       {
-        "name": "Release",
-        "type": "float",
-        "value": 0.6
-       }
-      ],
-      "outputs": [
-       {
-        "name": "Env",
-        "type": "float"
-       }
-      ]
-     },
-     {
-      "id": "node_7",
-      "component": "Node",
-      "key": "vca",
-      "title": "VCA",
-      "kind": "converter",
-      "location": [
-       650,
-       110
-      ],
-      "width": 5,
-      "inputs": [
-       {
-        "name": "Audio",
-        "type": "shader"
-       },
-       {
-        "name": "Gain",
-        "type": "float"
-       }
-      ],
-      "outputs": [
-       {
-        "name": "Audio",
-        "type": "shader"
-       }
-      ]
-     },
-     {
-      "id": "node_8",
-      "component": "Node",
-      "key": "reverb",
-      "title": "Plate Reverb",
-      "kind": "filter",
-      "location": [
-       820,
-       60
-      ],
-      "width": 6,
-      "inputs": [
-       {
-        "name": "Audio",
-        "type": "shader"
-       },
-       {
-        "name": "Mix",
-        "type": "float",
-        "value": 0.25
-       },
-       {
-        "name": "Decay",
-        "type": "float",
-        "value": 2.4
-       }
-      ],
-      "outputs": [
-       {
-        "name": "Audio",
-        "type": "shader"
-       }
-      ]
-     },
-     {
-      "id": "node_9",
-      "component": "Node",
-      "key": "out",
-      "title": "Audio Out",
-      "kind": "output",
-      "location": [
-       1000,
-       120
-      ],
-      "width": 5,
-      "inputs": [
-       {
-        "name": "Left",
-        "type": "shader"
-       },
-       {
-        "name": "Right",
-        "type": "shader"
-       }
-      ],
-      "outputs": []
-     },
-     {
-      "id": "nodeEditor_10",
+      "id": "nodeEditor_1",
       "component": "NodeEditor",
-      "children": [
-       "node_1",
-       "node_2",
-       "node_3",
-       "node_4",
-       "node_5",
-       "node_6",
-       "node_7",
-       "node_8",
-       "node_9"
-      ],
+      "children": {
+       "componentId": "node_tpl",
+       "path": "/nodes"
+      },
       "links": {
        "@path": "/links"
       },
@@ -327,7 +65,53 @@
       }
      },
      {
-      "id": "enumRow_11",
+      "id": "menuButton_2",
+      "component": "MenuButton",
+      "text": "Add Node",
+      "icon": "ADD",
+      "items": [
+       {
+        "label": "Oscillator"
+       },
+       {
+        "label": "LFO"
+       },
+       {
+        "label": "Noise"
+       },
+       {
+        "separator": true
+       },
+       {
+        "label": "Mixer"
+       },
+       {
+        "label": "Ladder Filter"
+       },
+       {
+        "label": "ADSR Envelope"
+       },
+       {
+        "label": "VCA"
+       },
+       {
+        "label": "Wavefolder"
+       },
+       {
+        "label": "Delay"
+       },
+       {
+        "label": "Plate Reverb"
+       }
+      ],
+      "action": {
+       "event": {
+        "name": "add_node"
+       }
+      }
+     },
+     {
+      "id": "enumRow_3",
       "component": "EnumRow",
       "value": {
        "@path": "/osc/wave"
@@ -351,7 +135,7 @@
       }
      },
      {
-      "id": "numberSlider_12",
+      "id": "numberSlider_4",
       "component": "NumberSlider",
       "label": "Detune",
       "value": {
@@ -363,7 +147,7 @@
       "precision": 0
      },
      {
-      "id": "numberSlider_13",
+      "id": "numberSlider_5",
       "component": "NumberSlider",
       "label": "Pulse Width",
       "value": {
@@ -375,7 +159,7 @@
       "precision": 2
      },
      {
-      "id": "numberSlider_14",
+      "id": "numberSlider_6",
       "component": "NumberSlider",
       "label": "Level",
       "value": {
@@ -387,27 +171,27 @@
       "precision": 2
      },
      {
-      "id": "column_15",
+      "id": "column_7",
       "component": "Column",
       "children": [
-       "numberSlider_12",
-       "numberSlider_13",
-       "numberSlider_14"
+       "numberSlider_4",
+       "numberSlider_5",
+       "numberSlider_6"
       ],
       "align": true
      },
      {
-      "id": "panel_16",
+      "id": "panel_8",
       "component": "Panel",
       "title": "Oscillator A",
       "children": [
-       "enumRow_11",
-       "column_15"
+       "enumRow_3",
+       "column_7"
       ],
       "icon": "WAVE"
      },
      {
-      "id": "dropdown_17",
+      "id": "dropdown_9",
       "component": "Dropdown",
       "value": {
        "@path": "/filter/type"
@@ -420,7 +204,7 @@
       ]
      },
      {
-      "id": "numberSlider_18",
+      "id": "numberSlider_10",
       "component": "NumberSlider",
       "label": "Cutoff",
       "value": {
@@ -432,7 +216,7 @@
       "precision": 0
      },
      {
-      "id": "numberSlider_19",
+      "id": "numberSlider_11",
       "component": "NumberSlider",
       "label": "Resonance",
       "value": {
@@ -444,7 +228,7 @@
       "precision": 2
      },
      {
-      "id": "numberSlider_20",
+      "id": "numberSlider_12",
       "component": "NumberSlider",
       "label": "Env Amount",
       "value": {
@@ -456,27 +240,27 @@
       "precision": 2
      },
      {
-      "id": "column_21",
+      "id": "column_13",
       "component": "Column",
       "children": [
-       "numberSlider_18",
-       "numberSlider_19",
-       "numberSlider_20"
+       "numberSlider_10",
+       "numberSlider_11",
+       "numberSlider_12"
       ],
       "align": true
      },
      {
-      "id": "panel_22",
+      "id": "panel_14",
       "component": "Panel",
       "title": "Filter",
       "children": [
-       "dropdown_17",
-       "column_21"
+       "dropdown_9",
+       "column_13"
       ],
       "icon": "MOD_SMOOTH"
      },
      {
-      "id": "numberSlider_23",
+      "id": "numberSlider_15",
       "component": "NumberSlider",
       "label": "Attack",
       "value": {
@@ -488,7 +272,7 @@
       "precision": 2
      },
      {
-      "id": "numberSlider_24",
+      "id": "numberSlider_16",
       "component": "NumberSlider",
       "label": "Decay",
       "value": {
@@ -500,7 +284,7 @@
       "precision": 2
      },
      {
-      "id": "numberSlider_25",
+      "id": "numberSlider_17",
       "component": "NumberSlider",
       "label": "Sustain",
       "value": {
@@ -512,7 +296,7 @@
       "precision": 2
      },
      {
-      "id": "numberSlider_26",
+      "id": "numberSlider_18",
       "component": "NumberSlider",
       "label": "Release",
       "value": {
@@ -524,19 +308,19 @@
       "precision": 2
      },
      {
-      "id": "grid_27",
+      "id": "grid_19",
       "component": "Grid",
       "columns": 2,
       "align": true,
       "children": [
-       "numberSlider_23",
-       "numberSlider_24",
-       "numberSlider_25",
-       "numberSlider_26"
+       "numberSlider_15",
+       "numberSlider_16",
+       "numberSlider_17",
+       "numberSlider_18"
       ]
      },
      {
-      "id": "curveMapping_28",
+      "id": "curveMapping_20",
       "component": "CurveMapping",
       "curves": {
        "@path": "/env/curve"
@@ -544,17 +328,17 @@
       "height": 4
      },
      {
-      "id": "panel_29",
+      "id": "panel_21",
       "component": "Panel",
       "title": "Envelope",
       "children": [
-       "grid_27",
-       "curveMapping_28"
+       "grid_19",
+       "curveMapping_20"
       ],
       "icon": "IPO_EASE_IN_OUT"
      },
      {
-      "id": "histogram_30",
+      "id": "histogram_22",
       "component": "Histogram",
       "bins": {
        "@path": "/spectrum"
@@ -580,7 +364,7 @@
       ]
      },
      {
-      "id": "numberField_31",
+      "id": "numberField_23",
       "component": "NumberField",
       "label": "BPM",
       "value": {
@@ -591,22 +375,22 @@
       "max": 240
      },
      {
-      "id": "toggle_32",
+      "id": "toggle_24",
       "component": "Toggle",
       "label": "Hold",
       "value": false,
       "icon": "PINNED"
      },
      {
-      "id": "row_33",
+      "id": "row_25",
       "component": "Row",
       "children": [
-       "numberField_31",
-       "toggle_32"
+       "numberField_23",
+       "toggle_24"
       ]
      },
      {
-      "id": "button_34",
+      "id": "button_26",
       "component": "Button",
       "text": "Play note",
       "icon": "PLAY_SOUND",
@@ -623,18 +407,18 @@
       }
      },
      {
-      "id": "panel_35",
+      "id": "panel_27",
       "component": "Panel",
       "title": "Spectrum",
       "children": [
-       "histogram_30",
-       "row_33",
-       "button_34"
+       "histogram_22",
+       "row_25",
+       "button_26"
       ],
       "icon": "SEQ_HISTOGRAM"
      },
      {
-      "id": "iDSelector_36",
+      "id": "iDSelector_28",
       "component": "IDSelector",
       "items": [
        "Warm Pad",
@@ -656,11 +440,11 @@
       }
      },
      {
-      "id": "spacer_37",
+      "id": "spacer_29",
       "component": "Spacer"
      },
      {
-      "id": "dropdown_38",
+      "id": "dropdown_30",
       "component": "Dropdown",
       "value": "MIDI In: Keystep",
       "items": [
@@ -670,32 +454,33 @@
       ]
      },
      {
-      "id": "row_39",
+      "id": "row_31",
       "component": "Row",
       "children": [
-       "iDSelector_36",
-       "spacer_37",
-       "dropdown_38"
+       "iDSelector_28",
+       "menuButton_2",
+       "spacer_29",
+       "dropdown_30"
       ]
      },
      {
-      "id": "grid_40",
+      "id": "grid_32",
       "component": "Grid",
       "columns": 4,
       "children": [
-       "panel_16",
-       "panel_22",
-       "panel_29",
-       "panel_35"
+       "panel_8",
+       "panel_14",
+       "panel_21",
+       "panel_27"
       ]
      },
      {
       "id": "root",
       "component": "Column",
       "children": [
-       "row_39",
-       "nodeEditor_10",
-       "grid_40"
+       "row_31",
+       "nodeEditor_1",
+       "grid_32"
       ],
       "spacing": "normal"
      }
@@ -707,6 +492,270 @@
    "updateDataModel": {
     "surfaceId": "main",
     "value": {
+     "nodes": [
+      {
+       "key": "osc1",
+       "title": "Oscillator A",
+       "kind": "input",
+       "location": [
+        20,
+        30
+       ],
+       "width": 7,
+       "inputs": [
+        {
+         "name": "Pitch",
+         "type": "float",
+         "value": 0
+        },
+        {
+         "name": "Detune",
+         "type": "float",
+         "value": -7
+        }
+       ],
+       "outputs": [
+        {
+         "name": "Audio",
+         "type": "shader"
+        }
+       ]
+      },
+      {
+       "key": "osc2",
+       "title": "Oscillator B",
+       "kind": "input",
+       "location": [
+        20,
+        210
+       ],
+       "width": 7,
+       "inputs": [
+        {
+         "name": "Pitch",
+         "type": "float",
+         "value": 12
+        },
+        {
+         "name": "Detune",
+         "type": "float",
+         "value": 7
+        }
+       ],
+       "outputs": [
+        {
+         "name": "Audio",
+         "type": "shader"
+        }
+       ]
+      },
+      {
+       "key": "lfo",
+       "title": "LFO",
+       "kind": "input",
+       "location": [
+        220,
+        330
+       ],
+       "width": 6,
+       "inputs": [
+        {
+         "name": "Rate",
+         "type": "float",
+         "value": 0.8
+        },
+        {
+         "name": "Depth",
+         "type": "float",
+         "value": 0.4
+        }
+       ],
+       "outputs": [
+        {
+         "name": "Value",
+         "type": "float"
+        }
+       ]
+      },
+      {
+       "key": "mix",
+       "title": "Mixer",
+       "kind": "converter",
+       "location": [
+        240,
+        90
+       ],
+       "width": 6,
+       "inputs": [
+        {
+         "name": "A",
+         "type": "shader"
+        },
+        {
+         "name": "B",
+         "type": "shader"
+        },
+        {
+         "name": "Balance",
+         "type": "float",
+         "value": 0.5
+        }
+       ],
+       "outputs": [
+        {
+         "name": "Audio",
+         "type": "shader"
+        }
+       ]
+      },
+      {
+       "key": "filter",
+       "title": "Ladder Filter",
+       "kind": "filter",
+       "location": [
+        440,
+        70
+       ],
+       "width": 7,
+       "inputs": [
+        {
+         "name": "Audio",
+         "type": "shader"
+        },
+        {
+         "name": "Cutoff",
+         "type": "float",
+         "value": 1800
+        },
+        {
+         "name": "Resonance",
+         "type": "float",
+         "value": 0.35
+        },
+        {
+         "name": "Mod",
+         "type": "float"
+        }
+       ],
+       "outputs": [
+        {
+         "name": "Audio",
+         "type": "shader"
+        }
+       ]
+      },
+      {
+       "key": "env",
+       "title": "ADSR Envelope",
+       "kind": "converter",
+       "location": [
+        440,
+        290
+       ],
+       "width": 7,
+       "inputs": [
+        {
+         "name": "Gate",
+         "type": "float"
+        },
+        {
+         "name": "Attack",
+         "type": "float",
+         "value": 0.01
+        },
+        {
+         "name": "Release",
+         "type": "float",
+         "value": 0.6
+        }
+       ],
+       "outputs": [
+        {
+         "name": "Env",
+         "type": "float"
+        }
+       ]
+      },
+      {
+       "key": "vca",
+       "title": "VCA",
+       "kind": "converter",
+       "location": [
+        650,
+        110
+       ],
+       "width": 5,
+       "inputs": [
+        {
+         "name": "Audio",
+         "type": "shader"
+        },
+        {
+         "name": "Gain",
+         "type": "float"
+        }
+       ],
+       "outputs": [
+        {
+         "name": "Audio",
+         "type": "shader"
+        }
+       ]
+      },
+      {
+       "key": "reverb",
+       "title": "Plate Reverb",
+       "kind": "filter",
+       "location": [
+        820,
+        60
+       ],
+       "width": 6,
+       "inputs": [
+        {
+         "name": "Audio",
+         "type": "shader"
+        },
+        {
+         "name": "Mix",
+         "type": "float",
+         "value": 0.25
+        },
+        {
+         "name": "Decay",
+         "type": "float",
+         "value": 2.4
+        }
+       ],
+       "outputs": [
+        {
+         "name": "Audio",
+         "type": "shader"
+        }
+       ]
+      },
+      {
+       "key": "out",
+       "title": "Audio Out",
+       "kind": "output",
+       "location": [
+        1000,
+        120
+       ],
+       "width": 5,
+       "inputs": [
+        {
+         "name": "Left",
+         "type": "shader"
+        },
+        {
+         "name": "Right",
+         "type": "shader"
+        }
+       ],
+       "outputs": []
+      }
+     ],
      "links": [
       {
        "from": "osc1",

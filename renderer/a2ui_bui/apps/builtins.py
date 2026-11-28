@@ -263,6 +263,64 @@ _PRESETS = [
     },
 ]
 
+_NODE_TEMPLATES = {
+    "Oscillator": {
+        "prefix": "osc", "title": "Oscillator", "kind": "input", "width": 7,
+        "inputs": [{"name": "Pitch", "type": "float", "value": 0}, {"name": "Detune", "type": "float", "value": 0}],
+        "outputs": [{"name": "Audio", "type": "shader"}],
+    },
+    "LFO": {
+        "prefix": "lfo", "title": "LFO", "kind": "input", "width": 6,
+        "inputs": [{"name": "Rate", "type": "float", "value": 1.2}, {"name": "Depth", "type": "float", "value": 0.5}],
+        "outputs": [{"name": "Value", "type": "float"}],
+    },
+    "Noise": {
+        "prefix": "noise", "title": "Noise", "kind": "input", "width": 6,
+        "inputs": [{"name": "Level", "type": "float", "value": 0.35}],
+        "outputs": [{"name": "Audio", "type": "shader"}],
+    },
+    "Mixer": {
+        "prefix": "mix", "title": "Mixer", "kind": "converter", "width": 6,
+        "inputs": [{"name": "A", "type": "shader"}, {"name": "B", "type": "shader"}, {"name": "Balance", "type": "float", "value": 0.5}],
+        "outputs": [{"name": "Audio", "type": "shader"}],
+    },
+    "Ladder Filter": {
+        "prefix": "filter", "title": "Ladder Filter", "kind": "filter", "width": 7,
+        "inputs": [{"name": "Audio", "type": "shader"}, {"name": "Cutoff", "type": "float", "value": 1800},
+                   {"name": "Resonance", "type": "float", "value": 0.35}, {"name": "Mod", "type": "float"}],
+        "outputs": [{"name": "Audio", "type": "shader"}],
+    },
+    "ADSR Envelope": {
+        "prefix": "env", "title": "ADSR Envelope", "kind": "converter", "width": 7,
+        "inputs": [{"name": "Gate", "type": "float"}, {"name": "Attack", "type": "float", "value": 0.01},
+                   {"name": "Release", "type": "float", "value": 0.4}],
+        "outputs": [{"name": "Env", "type": "float"}],
+    },
+    "VCA": {
+        "prefix": "vca", "title": "VCA", "kind": "converter", "width": 5,
+        "inputs": [{"name": "Audio", "type": "shader"}, {"name": "Gain", "type": "float", "value": 1.0}],
+        "outputs": [{"name": "Audio", "type": "shader"}],
+    },
+    "Wavefolder": {
+        "prefix": "wavefolder", "title": "Wavefolder", "kind": "filter", "width": 6,
+        "inputs": [{"name": "Audio", "type": "shader"}, {"name": "Drive", "type": "float", "value": 0.6},
+                   {"name": "Mix", "type": "float", "value": 0.8}],
+        "outputs": [{"name": "Audio", "type": "shader"}],
+    },
+    "Delay": {
+        "prefix": "delay", "title": "Delay", "kind": "filter", "width": 6,
+        "inputs": [{"name": "Audio", "type": "shader"}, {"name": "Time", "type": "float", "value": 0.14},
+                   {"name": "Feedback", "type": "float", "value": 0.45}, {"name": "Mix", "type": "float", "value": 0.35}],
+        "outputs": [{"name": "Audio", "type": "shader"}],
+    },
+    "Plate Reverb": {
+        "prefix": "reverb", "title": "Plate Reverb", "kind": "filter", "width": 6,
+        "inputs": [{"name": "Audio", "type": "shader"}, {"name": "Mix", "type": "float", "value": 0.25},
+                   {"name": "Decay", "type": "float", "value": 2.4}],
+        "outputs": [{"name": "Audio", "type": "shader"}],
+    },
+}
+
 
 def _osc_sample(wave_kind, phase, pw):
     p = phase % 1.0
@@ -275,7 +333,309 @@ def _osc_sample(wave_kind, phase, pw):
     return 2.0 * p - 1.0
 
 
-def _render_note(freq, dur, osc, flt, env):
+def _sock_idx(sockets, ref):
+    if isinstance(ref, bool):
+        return None
+    if isinstance(ref, (int, float)):
+        i = int(ref)
+        return i if 0 <= i < len(sockets) else None
+    if isinstance(ref, str):
+        for i, s in enumerate(sockets):
+            if (s.get("name") if isinstance(s, dict) else str(s)) == ref:
+                return i
+        try:
+            i = int(ref)
+            return i if 0 <= i < len(sockets) else None
+        except ValueError:
+            return None
+    return None
+
+
+def _node_val(node, name, default):
+    for s in node.get("inputs") or []:
+        if isinstance(s, dict) and s.get("name") == name and s.get("value") is not None:
+            try:
+                return float(s["value"])
+            except (TypeError, ValueError):
+                return default
+    return default
+
+
+def _node_role(node):
+    key = str(node.get("key") or "").lower()
+    title = str(node.get("title") or "").lower()
+    if "osc" in title or key.startswith("osc"):
+        return "osc"
+    if "lfo" in title or key.startswith("lfo"):
+        return "lfo"
+    if "noise" in title or key.startswith("noise"):
+        return "noise"
+    if "mix" in title or key.startswith("mix"):
+        return "mix"
+    if "filter" in title or key.startswith("filter"):
+        return "filter"
+    if "env" in title or key.startswith("env"):
+        return "env"
+    if "vca" in title or key.startswith("vca"):
+        return "vca"
+    if "wavefolder" in title or key.startswith("wavefolder"):
+        return "wavefolder"
+    if "delay" in title or key.startswith("delay"):
+        return "delay"
+    if "reverb" in title or key.startswith("reverb"):
+        return "reverb"
+    if node.get("kind") == "output" or key == "out":
+        return "out"
+    return "pass"
+
+
+def _build_incoming(nodes, links):
+    by_key = {n["key"]: n for n in nodes if isinstance(n, dict) and n.get("key")}
+    incoming = {}
+    for l in links or []:
+        if isinstance(l, dict):
+            a, o, b, i = l.get("from"), l.get("out", 0), l.get("to"), l.get("in", 0)
+        elif isinstance(l, (list, tuple)) and len(l) >= 4:
+            a, o, b, i = l[:4]
+        else:
+            continue
+        if a not in by_key or b not in by_key:
+            continue
+        oi = _sock_idx(by_key[a].get("outputs") or [], o)
+        ii = _sock_idx(by_key[b].get("inputs") or [], i)
+        if oi is not None and ii is not None:
+            incoming[(b, ii)] = (a, oi)
+    return by_key, incoming
+
+
+def _eval_graph(freq, dur, data):
+    nodes = data.get("nodes") or []
+    by_key, incoming = _build_incoming(nodes, data.get("links") or [])
+    if "out" not in by_key:
+        return None
+    n = max(1, int(_SAMPLE_RATE * dur))
+    dt = 1.0 / _SAMPLE_RATE
+    osc_cfg = data.get("osc") or {}
+    flt_cfg = data.get("filter") or {}
+    env_cfg = data.get("env") or {}
+    cache = {}
+    visiting = set()
+
+    def eval_node(key):
+        if key in cache:
+            return cache[key]
+        if key in visiting or key not in by_key:
+            return [[0.0] * n]
+        visiting.add(key)
+        node = by_key[key]
+        role = _node_role(node)
+        ins_spec = node.get("inputs") or []
+
+        def get_in(idx):
+            src = incoming.get((key, idx))
+            if src is None:
+                return None
+            src_outs = eval_node(src[0])
+            return src_outs[src[1]] if src[1] < len(src_outs) else None
+
+        if role == "osc":
+            pitch = _node_val(node, "Pitch", 0.0)
+            detune = _node_val(node, "Detune", 0.0)
+            if key == "osc1":
+                wkind = str(osc_cfg.get("wave") or "saw").lower()
+                pw = float(osc_cfg.get("pw") or 0.5)
+                lvl = max(0.0, min(1.0, float(osc_cfg.get("level") or 0.8)))
+                det = float(osc_cfg.get("detune") or detune)
+            else:
+                wkind = "saw" if key == "osc2" else "square"
+                pw = 0.5
+                lvl = 0.75
+                det = detune
+            f1 = freq * (2.0 ** (pitch / 12.0))
+            f2 = f1 * (2.0 ** (det / 1200.0))
+            ph1 = 0.0
+            ph2 = 0.0
+            buf = [0.0] * n
+            for i in range(n):
+                ph1 += f1 * dt
+                ph2 += f2 * dt
+                buf[i] = lvl * (0.55 * _osc_sample(wkind, ph1, pw) + 0.45 * _osc_sample(wkind, ph2, pw))
+            res = [buf]
+        elif role == "lfo":
+            rate = max(0.05, min(40.0, _node_val(node, "Rate", 0.8)))
+            depth = max(0.0, min(2.0, _node_val(node, "Depth", 0.4)))
+            step = 2.0 * math.pi * rate * dt
+            res = [[depth * math.sin(i * step) for i in range(n)]]
+        elif role == "noise":
+            lvl = max(0.0, min(1.0, _node_val(node, "Level", 0.35)))
+            seed = 1234567
+            buf = [0.0] * n
+            for i in range(n):
+                seed = (1103515245 * seed + 12345) & 0x7FFFFFFF
+                buf[i] = lvl * ((seed / 1073741823.5) - 1.0)
+            res = [buf]
+        elif role == "mix":
+            a = get_in(0)
+            b = get_in(1)
+            bal = max(0.0, min(1.0, _node_val(node, "Balance", 0.5)))
+            if a is None and b is None:
+                res = [[0.0] * n]
+            elif a is None:
+                res = [[v * bal for v in b]]
+            elif b is None:
+                res = [[v * (1.0 - bal) for v in a]]
+            else:
+                ia = 1.0 - bal
+                res = [[a[i] * ia + b[i] * bal for i in range(n)]]
+        elif role == "env":
+            if key == "env":
+                a = max(0.003, float(env_cfg.get("a") or 0.01))
+                d = max(0.03, float(env_cfg.get("d") or 0.3))
+                s = max(0.0, min(1.0, float(env_cfg.get("s") or 0.35)))
+                r = max(0.02, float(env_cfg.get("r") or 0.2))
+            else:
+                a = max(0.003, _node_val(node, "Attack", 0.01))
+                d = 0.25
+                s = 0.5
+                r = max(0.02, _node_val(node, "Release", 0.4))
+            rel_start = max(0.0, dur - r)
+            buf = [0.0] * n
+            for i in range(n):
+                t = i * dt
+                if t < a:
+                    buf[i] = t / a
+                elif t < a + d:
+                    buf[i] = 1.0 - (1.0 - s) * ((t - a) / d)
+                elif t < rel_start:
+                    buf[i] = s
+                else:
+                    buf[i] = s * max(0.0, 1.0 - (t - rel_start) / r)
+            res = [buf]
+        elif role == "filter":
+            sig = get_in(0)
+            mod = get_in(3)
+            if sig is None:
+                res = [[0.0] * n]
+            else:
+                if key == "filter":
+                    cutoff = max(80.0, min(8000.0, float(flt_cfg.get("cutoff") or _node_val(node, "Cutoff", 1800.0))))
+                    reso = max(0.0, min(0.95, float(flt_cfg.get("res") or _node_val(node, "Resonance", 0.35))))
+                else:
+                    cutoff = max(80.0, min(8000.0, _node_val(node, "Cutoff", 1800.0)))
+                    reso = max(0.0, min(0.95, _node_val(node, "Resonance", 0.35)))
+                fb = min(3.5, reso * 3.2)
+                y1 = 0.0
+                y2 = 0.0
+                buf = [0.0] * n
+                base_alpha = min(0.92, (2.0 * math.pi * cutoff) / (_SAMPLE_RATE + 2.0 * math.pi * cutoff))
+                if mod is None:
+                    for i in range(n):
+                        x = sig[i] - fb * y2
+                        y1 = y1 + base_alpha * (x - y1)
+                        y2 = y2 + base_alpha * (y1 - y2)
+                        buf[i] = y2
+                else:
+                    for i in range(n):
+                        fc = max(60.0, min(9000.0, cutoff * (1.0 + 1.2 * mod[i])))
+                        alpha = min(0.92, (2.0 * math.pi * fc) / (_SAMPLE_RATE + 2.0 * math.pi * fc))
+                        x = sig[i] - fb * y2
+                        y1 = y1 + alpha * (x - y1)
+                        y2 = y2 + alpha * (y1 - y2)
+                        buf[i] = y2
+                res = [buf]
+        elif role == "vca":
+            sig = get_in(0)
+            gain = get_in(1)
+            if sig is None:
+                res = [[0.0] * n]
+            elif gain is None:
+                g = max(0.0, min(2.0, _node_val(node, "Gain", 1.0)))
+                res = [[v * g for v in sig]]
+            else:
+                res = [[sig[i] * gain[i] for i in range(n)]]
+        elif role == "wavefolder":
+            sig = get_in(0)
+            if sig is None:
+                res = [[0.0] * n]
+            else:
+                drive = 1.0 + max(0.0, min(5.0, _node_val(node, "Drive", 0.6))) * 4.0
+                mix = max(0.0, min(1.0, _node_val(node, "Mix", 0.8)))
+                imix = 1.0 - mix
+                res = [[mix * math.sin(math.tanh(v * drive) * 2.4) + imix * v for v in sig]]
+        elif role == "delay":
+            sig = get_in(0)
+            if sig is None:
+                res = [[0.0] * n]
+            else:
+                d_samp = max(1, min(n, int(max(0.01, min(0.8, _node_val(node, "Time", 0.14))) * _SAMPLE_RATE)))
+                fb = max(0.0, min(0.85, _node_val(node, "Feedback", 0.45)))
+                mix = max(0.0, min(1.0, _node_val(node, "Mix", 0.35)))
+                ring = [0.0] * d_samp
+                buf = [0.0] * n
+                idx = 0
+                for i in range(n):
+                    d = ring[idx]
+                    ring[idx] = sig[i] + d * fb
+                    idx = (idx + 1) % d_samp
+                    buf[i] = sig[i] * (1.0 - mix) + d * mix
+                res = [buf]
+        elif role == "reverb":
+            sig = get_in(0)
+            if sig is None:
+                res = [[0.0] * n]
+            else:
+                mix = max(0.0, min(1.0, _node_val(node, "Mix", 0.25)))
+                decay = max(0.1, min(5.0, _node_val(node, "Decay", 2.4)))
+                fb = min(0.75, 0.25 + decay * 0.12)
+                d1, d2 = 587, 941
+                r1, r2 = [0.0] * d1, [0.0] * d2
+                i1 = i2 = 0
+                buf = [0.0] * n
+                imix = 1.0 - mix
+                for i in range(n):
+                    w = 0.5 * (r1[i1] + r2[i2])
+                    r1[i1] = sig[i] + r1[i1] * fb
+                    r2[i2] = sig[i] + r2[i2] * (fb * 0.9)
+                    i1 = (i1 + 1) % d1
+                    i2 = (i2 + 1) % d2
+                    buf[i] = sig[i] * imix + w * mix
+                res = [buf]
+        elif role == "out":
+            left = get_in(0)
+            right = get_in(1)
+            if left is None and right is None:
+                res = [[0.0] * n]
+            elif left is None:
+                res = [right]
+            elif right is None:
+                res = [left]
+            else:
+                res = [[0.5 * (left[i] + right[i]) for i in range(n)]]
+        else:
+            sig = get_in(0) if ins_spec else None
+            res = [sig if sig is not None else [0.0] * n]
+
+        visiting.discard(key)
+        cache[key] = res
+        return res
+
+    out_buf = eval_node("out")[0]
+    return [int(max(-0.98, min(0.98, s)) * 32767) for s in out_buf]
+
+
+def _render_note(freq, dur, data_or_osc, flt=None, env=None):
+    if flt is None and isinstance(data_or_osc, dict) and data_or_osc.get("nodes"):
+        evaluated = _eval_graph(freq, dur, data_or_osc)
+        if evaluated is not None:
+            return evaluated
+        osc = data_or_osc.get("osc") or {}
+        flt = data_or_osc.get("filter") or {}
+        env = data_or_osc.get("env") or {}
+    else:
+        osc = data_or_osc or {}
+        flt = flt or {}
+        env = env or {}
+
     n = max(1, int(_SAMPLE_RATE * dur))
     wave_kind = str(osc.get("wave") or "saw").lower()
     detune_cents = float(osc.get("detune") or 0.0)
@@ -335,13 +695,42 @@ def _encode_wav(samples):
     return buf.getvalue()
 
 
+def _reachable_roles(data):
+    nodes = data.get("nodes") or []
+    if not nodes:
+        return None
+    by_key, incoming = _build_incoming(nodes, data.get("links") or [])
+    if "out" not in by_key:
+        return set()
+    seen = set()
+    stack = ["out"]
+    while stack:
+        k = stack.pop()
+        if k in seen or k not in by_key:
+            continue
+        seen.add(k)
+        for (to_k, _), (from_k, _) in incoming.items():
+            if to_k == k:
+                stack.append(from_k)
+    return {_node_role(by_key[k]) for k in seen}
+
+
 def _recompute_spectrum(data):
+    roles = _reachable_roles(data)
+    if roles is not None and not (roles & {"osc", "noise"}):
+        data["spectrum"] = [0.03] * 16
+        return
     osc = data.get("osc") or {}
     flt = data.get("filter") or {}
     wave_kind = str(osc.get("wave") or "saw").lower()
     cutoff = max(100.0, min(8000.0, float(flt.get("cutoff") or 1200.0)))
     res = max(0.0, min(1.0, float(flt.get("res") or 0.5)))
+    if roles is not None and "filter" not in roles:
+        cutoff = 8000.0
+        res = 0.05
     norm_cut = max(0.1, min(0.95, math.log10(cutoff / 80.0) / 2.0))
+    noise_boost = 0.18 if (roles is not None and "noise" in roles) else 0.0
+    fold_boost = 0.14 if (roles is not None and "wavefolder" in roles) else 0.0
     bins = []
     for i in range(16):
         x = i / 15.0
@@ -353,6 +742,7 @@ def _recompute_spectrum(data):
             base = 0.95 / ((i + 1) ** 1.15)
         else:
             base = 0.95 / ((i + 1) ** 0.55)
+        base = min(1.0, base + noise_boost + (fold_boost if i > 1 else 0.0))
         lpf = 1.0 / (1.0 + max(0.0, (x - norm_cut) * 6.0) ** 2)
         peak = res * 0.45 * math.exp(-((x - norm_cut) ** 2) / 0.012)
         bins.append(round(max(0.03, min(1.0, base * lpf + peak)), 3))
@@ -360,26 +750,60 @@ def _recompute_spectrum(data):
 
 
 def _play_pattern(data, root_note="C3", short=False):
-    osc = data.get("osc") or {}
-    flt = data.get("filter") or {}
-    env = data.get("env") or {}
     bpm = max(60.0, min(220.0, float(data.get("bpm") or 128.0)))
     step_dur = (60.0 / bpm) * 0.5
     root = _NOTE_FREQ.get(str(root_note).upper(), 130.81)
     if short:
-        samples = _render_note(root, 0.28, osc, flt, env)
+        samples = _render_note(root, 0.28, data)
     else:
         ratios = [0.5, 1.0, 0.75, 1.189, 0.5, 1.5, 0.891, 1.0]
         samples = []
         for r in ratios:
-            samples.extend(_render_note(root * r, step_dur, osc, flt, env))
+            samples.extend(_render_note(root * r, step_dur, data))
     app.audio.play_wav(_encode_wav(samples))
+
+
+@app.on("add_node")
+def add_node(ctx, data):
+    kind_name = str(ctx.get("item") or "Oscillator")
+    tpl = _NODE_TEMPLATES.get(kind_name) or _NODE_TEMPLATES["Oscillator"]
+    nodes = [dict(n) for n in (data.get("nodes") or [])]
+    used = {n.get("key") for n in nodes}
+    idx = 1
+    while f"{tpl['prefix']}_{idx}" in used:
+        idx += 1
+    key = f"{tpl['prefix']}_{idx}"
+    count = len(nodes)
+    new_node = {
+        "key": key,
+        "title": f"{tpl['title']} {idx}" if idx > 1 else tpl["title"],
+        "kind": tpl["kind"],
+        "location": [140 + (count % 5) * 70, 60 + (count % 4) * 65],
+        "width": tpl["width"],
+        "inputs": [dict(s) for s in tpl["inputs"]],
+        "outputs": [dict(s) for s in tpl["outputs"]],
+    }
+    nodes.append(new_node)
+    data["nodes"] = nodes
+    _recompute_spectrum(data)
 
 
 @app.on("patch_changed")
 def patch_changed(ctx, data):
+    doomed = set(ctx.get("delete") or []) if isinstance(ctx.get("delete"), list) else set()
+    if doomed and isinstance(data.get("nodes"), list):
+        data["nodes"] = [n for n in data["nodes"] if n.get("key") not in doomed]
     if "links" in ctx and isinstance(ctx["links"], list):
-        data["links"] = ctx["links"]
+        links = ctx["links"]
+    else:
+        links = list(data.get("links") or [])
+    if doomed:
+        links = [
+            l for l in links
+            if (l.get("from") if isinstance(l, dict) else l[0]) not in doomed
+            and (l.get("to") if isinstance(l, dict) else l[2]) not in doomed
+        ]
+    data["links"] = links
     _recompute_spectrum(data)
 
 
@@ -424,7 +848,14 @@ class SynthPatchTests(unittest.TestCase):
     def setUp(self):
         app._sink.drain_audio()
         self.data = TrackedDict({
-            "links": [["osc1", 0, "filt", 0]],
+            "nodes": [
+                {"key": "osc1", "title": "Oscillator A", "kind": "input", "location": [20, 30], "width": 7,
+                 "inputs": [{"name": "Pitch", "type": "float", "value": 0}, {"name": "Detune", "type": "float", "value": -7}],
+                 "outputs": [{"name": "Audio", "type": "shader"}]},
+                {"key": "out", "title": "Audio Out", "kind": "output", "location": [300, 30], "width": 5,
+                 "inputs": [{"name": "Left", "type": "shader"}, {"name": "Right", "type": "shader"}], "outputs": []},
+            ],
+            "links": [{"from": "osc1", "out": 0, "to": "out", "in": 0}],
             "osc": {"wave": "saw", "detune": 12.0, "pw": 0.35, "level": 0.8},
             "filter": {"type": "lp24", "cutoff": 1200.0, "res": 0.62, "env": 0.55},
             "env": {"a": 0.01, "d": 0.35, "s": 0.3, "r": 0.25},
@@ -446,6 +877,31 @@ class SynthPatchTests(unittest.TestCase):
         self.assertEqual(len(app._sink.drain_audio()), 1)
         main.preset({}, self.data)
         self.assertEqual(len(app._sink.drain_audio()), 1)
+
+    def test_add_delete_and_graph_eval(self):
+        main.add_node({"item": "Wavefolder"}, self.data)
+        main.add_node({"item": "Delay"}, self.data)
+        keys = [n["key"] for n in self.data["nodes"]]
+        self.assertIn("wavefolder_1", keys)
+        self.assertIn("delay_1", keys)
+
+        main.patch_changed({
+            "links": [
+                {"from": "osc1", "out": 0, "to": "wavefolder_1", "in": 0},
+                {"from": "wavefolder_1", "out": 0, "to": "delay_1", "in": 0},
+                {"from": "delay_1", "out": 0, "to": "out", "in": 0},
+            ]
+        }, self.data)
+        main.note_on({"note": "C3", "bpm": 128}, self.data)
+        self.assertEqual(len(app._sink.drain_audio()), 1)
+
+        # Disconnecting out drops spectrum to floor
+        main.patch_changed({"links": []}, self.data)
+        self.assertEqual(self.data["spectrum"], [0.03] * 16)
+
+        # Deleting a node removes it from nodes and links
+        main.patch_changed({"delete": ["delay_1"]}, self.data)
+        self.assertNotIn("delay_1", [n["key"] for n in self.data["nodes"]])
 
 if __name__ == "__main__":
     unittest.main()

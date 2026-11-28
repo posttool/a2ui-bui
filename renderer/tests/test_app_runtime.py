@@ -134,6 +134,12 @@ def test_synth_patch_and_3d_designer_builtins(tmp_path):
         assert len(audio_evs) == 1
         assert audio_evs[0]["clips"][0]["mime"] == "audio/wav"
         assert len(sp_state["spectrum"]) == 16
+
+        r_add = rt_sp.handle_action_sync({"action": {"name": "add_node", "surfaceId": "main", "context": {"item": "Wavefolder"}}})
+        assert r_add["ok"] and any(n["key"] == "wavefolder_1" for n in sp_state["nodes"])
+
+        r_del = rt_sp.handle_action_sync({"action": {"name": "patch_changed", "surfaceId": "main", "context": {"delete": ["wavefolder_1"]}}})
+        assert r_del["ok"] and not any(n["key"] == "wavefolder_1" for n in sp_state["nodes"])
     finally:
         rt_sp.stop()
 
